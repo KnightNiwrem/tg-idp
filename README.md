@@ -28,7 +28,6 @@ bun install --frozen-lockfile
 - `src/app.ts` — HTTP API (Hono); its default export is the fetch handler
 - `src/auth-bot.ts` — Telegram Auth Bot (grammY)
 - `src/cli.ts` — provisioning CLI
-- `src/verifier.ts` — reference verifier for downstream services
 
 ## Commands
 
