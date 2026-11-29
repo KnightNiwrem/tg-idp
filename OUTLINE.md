@@ -126,24 +126,24 @@ All limits and durations are configurable unless noted as fixed:
 - **Entities:**
   - **Management key** (unique on `botId`): `botId` (positive safe integer; Telegram IDs use at most 52 significant bits, stored as 64-bit integer in SQLite), `kid`, `publicKey`, `createdAt`, `expiresAt`. Expired rows are retained until replaced by a new `/confirm` or deleted via `DELETE /management-key` so callers receive `401 management_key_expired` rather than `401 unknown_key`.
   - **Service key** (unique on `(botId, kid)`): `botId`, `kid`, `publicKey`, `audiences`, `createdAt`.
-  - **Registration** (unique on `code`): `code` (≥128 bits CSPRNG, base64url), `botId`, `kid`, `publicKey`, `status` (`pending` | `confirmed` | `cancelled` | `expired`), `createdAt`, `expiresAt`, `managementKeyExpiresAt?`.
+  - **Registration** (unique on `code`): `code` (128 bits CSPRNG, base64url), `botId`, `kid`, `publicKey`, `status` (`pending` | `confirmed` | `cancelled`), `createdAt`, `expiresAt`, `managementKeyExpiresAt?`. `expired` is never stored: a `pending` registration reads as `expired` once `now >= expiresAt`.
   - **Used management token** (unique on `(botId, jti)`): retained until `exp` + clock skew.
 - **Atomicity:** Multi-step state transitions (confirming a registration, upserting a service key against the cap, atomic replacement, and revocations) must execute atomically in a write transaction that acquires its write lock before its first read (`BEGIN IMMEDIATE`), preventing races on key-cap counts, pending checks, and cancellations. Write transactions must not perform external I/O (libSQL remote write transactions have a 5-second hard completion timeout).
-- **Cleanup:** Expired registrations (past retention) and expired used-token records are purged periodically or opportunistically on writes so the design works cleanly on serverless runtimes without background timers.
+- **Cleanup:** Registrations whose `expiresAt` is more than the retention period in the past and expired used-token records are purged periodically or opportunistically on writes (`POST /v1/registrations` purges registrations) so the design works cleanly on serverless runtimes without background timers.
 
 ### 3. HTTP API
 
-The HTTP API never accepts, logs, or stores Telegram bot tokens. All timestamps on the wire are integer Unix epoch seconds. All responses except JWKS set `Cache-Control: no-store`. Errors return JSON in the form `{ "error": "<code>" }`.
+The HTTP API never accepts, logs, or stores Telegram bot tokens. All timestamps on the wire are integer Unix epoch seconds. All responses except JWKS set `Cache-Control: no-store`. Errors return JSON in the form `{ "error": "<code>" }`, including unknown routes (`404 not_found`) and unexpected failures (`500 internal_error`). Endpoints that read a JSON body reject bodies over 1 KiB with `413 body_too_large`.
 
 #### Management Key Registrations (Unauthenticated)
 
 - **`POST /v1/registrations`**
-  - Body: `{ "botId": 123, "publicKey": "<base64url>" }`.
+  - Body: `{ "botId": 123, "publicKey": "<base64url>" }` (`400 malformed_body` if not a JSON object).
   - Validates `botId` as a positive safe integer (`400 invalid_bot_id`) and `publicKey` as a valid non-small-order 32-byte Ed25519 key (`400 invalid_public_key`).
   - Creates a pending management-key registration and returns `201 { "code", "kid", "status": "pending", "expiresAt" }`.
   - Deliberately has **no per-`botId` pending cap**: capping an unauthenticated endpoint would let anyone block a bot from registering. Pending rows are small, short-lived, and purged after retention.
 - **`GET /v1/registrations/:code`**
-  - Returns `200 { "status", "botId", "kid", "expiresAt", "managementKeyExpiresAt"? }` (reporting `expired` when `status` is `pending` and `now >= expiresAt`), or `404` for an unknown code.
+  - Returns `200 { "status", "botId", "kid", "expiresAt", "managementKeyExpiresAt"? }` (reporting `expired` when `status` is `pending` and `now >= expiresAt`), or `404 registration_not_found` for an unknown code.
 
 #### Key Management (Management Key Auth)
 
@@ -196,7 +196,7 @@ Endpoints:
   - Requires `Authorization: Bearer <jwt>`. Diagnostic endpoint allowing bot owners to verify a service JWT end to end against their registered **service keys** (management keys return `401 unknown_key`).
   - Returns `200 { "botId", "kid", "audiences" }`, or `401` with `malformed_token`, `missing_claim`, `unknown_key`, `invalid_signature`, `token_expired`, `token_not_yet_valid`, `token_lifetime_too_long`, or `invalid_audience`.
 - **`GET /health`**
-  - Returns `200 { "status": "ok" }` when the service is healthy (`503` if unhealthy).
+  - Returns `200 { "status": "ok" }` when the service is healthy and `503 { "status": "unavailable" }` when the database is unreachable.
 
 ### 4. Provisioning CLI
 
@@ -263,5 +263,6 @@ A standalone module downstream services can import or copy, with `jose` as its o
 - **Testing:** Vitest (rather than `bun:test`) so the test suite can validate cross-runtime compatibility (using `@cloudflare/vitest-plugin` for Workers).
 - **HTTP routing:** [Hono](https://hono.dev), whose app is a web-standard fetch handler that runs unchanged on every target runtime (served directly by Workers and through the runtime adapter elsewhere).
 - **JWT/JWK:** [`jose`](https://github.com/panva/jose) across the IdP, CLI, and reference verifier.
+- **Request validation:** [Zod](https://zod.dev) schemas for HTTP request bodies, mapping the first failing field to the endpoint's error code.
 - **Bot framework & rate limiting:** grammY with the `ratelimiter` plugin (Redis or an HTTP-compatible store adapter in production/serverless; in-memory for local dev and tests).
 - **Storage:** SQLite via libSQL (`@libsql/client` for local files and remote Turso on Node/Deno/Bun; `@libsql/client/web` for Cloudflare Workers and edge runtimes), configured via environment variables.
