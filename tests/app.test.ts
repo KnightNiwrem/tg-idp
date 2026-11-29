@@ -1,5 +1,5 @@
 import { createClient } from '@libsql/client';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { openDatabase } from '../src/database.ts';
 
@@ -10,13 +10,16 @@ const OFF_CURVE_PUBLIC_KEY = 'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const START = 1_732_752_000;
 
 let now: number;
+let database: Awaited<ReturnType<typeof openDatabase>>;
 let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
-  const database = await openDatabase({ url: ':memory:' });
+  database = await openDatabase({ url: ':memory:' });
   now = START;
   app = createApp({ database, currentEpochSeconds: () => now });
 });
+
+afterEach(() => database.close());
 
 interface CreatedRegistration {
   code: string;
@@ -95,6 +98,13 @@ test('unknown routes return a JSON error', async () => {
 });
 
 describe('with the database unavailable', () => {
+  // Database failures are logged; silence them here and check that they are.
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => {}));
+  afterEach(() => {
+    expect(console.error).toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   const unavailableApp = () => {
     const database = createClient({ url: ':memory:' });
     database.close();

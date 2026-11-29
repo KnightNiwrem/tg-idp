@@ -196,7 +196,7 @@ Endpoints:
   - Requires `Authorization: Bearer <jwt>`. Diagnostic endpoint allowing bot owners to verify a service JWT end to end against their registered **service keys** (management keys return `401 unknown_key`).
   - Returns `200 { "botId", "kid", "audiences" }`, or `401` with `malformed_token`, `missing_claim`, `unknown_key`, `invalid_signature`, `token_expired`, `token_not_yet_valid`, `token_lifetime_too_long`, or `invalid_audience`.
 - **`GET /health`**
-  - Returns `200 { "status": "ok" }` when the service is healthy (`503` if unhealthy).
+  - Returns `200 { "status": "ok" }` when the service is healthy and `503 { "status": "unavailable" }` when the database is unreachable.
 
 ### 4. Provisioning CLI
 

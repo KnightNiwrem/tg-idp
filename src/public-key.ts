@@ -30,7 +30,10 @@ function modularInverse(value: bigint): bigint {
 /** Edwards curve constant `d = -121665 / 121666` of edwards25519. */
 const CURVE_D = modulo(-121665n * modularInverse(121666n));
 
-/** y-coordinate of an order-8 point; its negation is the y-coordinate of the other two. */
+/**
+ * y-coordinate of an order-8 point; its negation is the y-coordinate of the other two. Little-endian
+ * hex `26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05`, as in libsodium's blocklist.
+ */
 const ORDER_EIGHT_Y = 2707385501144840649318225287225658788936804267575313519463743609750303402022n;
 
 /**
@@ -60,7 +63,8 @@ function isValidPointEncoding(publicKey: Uint8Array): boolean {
 
   // The curve equation -x² + y² = 1 + d·x²·y² gives x² = (y² - 1) / (d·y² + 1), which is nonzero
   // because y = ±1 (the only points with x = 0) are small-order. The point exists, for either sign
-  // of x, exactly when x² is a quadratic residue (Euler's criterion).
+  // of x, exactly when x² is a quadratic residue (Euler's criterion). The denominator is never
+  // zero because -1/d is not a square in the field.
   const ySquared = (y * y) % FIELD_PRIME;
   const xSquared = modulo((ySquared - 1n) * modularInverse(CURVE_D * ySquared + 1n));
   return modularPower(xSquared, (FIELD_PRIME - 1n) / 2n) === 1n;

@@ -48,11 +48,16 @@ export async function openDatabase(location: DatabaseLocation): Promise<Client> 
     authToken: location.authToken,
     timeout: LOCAL_DATABASE_BUSY_TIMEOUT_MILLISECONDS,
   });
-  if (location.url.startsWith('file:')) {
-    // WAL lets readers proceed alongside a writer, including across processes sharing the file.
-    // The mode is stored in the database file, and cannot be changed inside a transaction.
-    await database.execute('PRAGMA journal_mode = WAL');
+  try {
+    if (location.url.startsWith('file:')) {
+      // WAL lets readers proceed alongside a writer, including across processes sharing the file.
+      // The mode is stored in the database file, and cannot be changed inside a transaction.
+      await database.execute('PRAGMA journal_mode = WAL');
+    }
+    await migrateDatabase(database);
+  } catch (error) {
+    database.close();
+    throw error;
   }
-  await migrateDatabase(database);
   return database;
 }

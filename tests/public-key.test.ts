@@ -18,7 +18,7 @@ describe('decodePublicKey', () => {
   test.each([
     ['nonzero padding bits', '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURp'],
     ['y not on the curve', toBase64url(`02${'00'.repeat(31)}`)],
-    ['non-canonical y (p + 3)', toBase64url(`f0${'ff'.repeat(30)}7f`)],
+    ['non-canonical y (p)', toBase64url(`ed${'ff'.repeat(30)}7f`)],
   ])('rejects %s', (_, encoded) => {
     expect(decodePublicKey(encoded)).toBeUndefined();
   });

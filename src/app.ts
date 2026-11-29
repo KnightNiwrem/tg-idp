@@ -46,7 +46,9 @@ const registrationRequestSchema = z.object({
 });
 
 /** Maps the first validation issue in `error` to the API error code for the offending field. */
-function registrationRequestError(error: z.ZodError): string {
+function registrationRequestError(
+  error: z.ZodError,
+): 'invalid_bot_id' | 'invalid_public_key' | 'malformed_body' {
   const field = error.issues[0]?.path[0];
   if (field === 'botId') return 'invalid_bot_id';
   if (field === 'publicKey') return 'invalid_public_key';
@@ -125,7 +127,8 @@ export function createApp(options: AppOptions): Hono {
     try {
       await database.execute('SELECT 1');
       return c.json({ status: 'ok' });
-    } catch {
+    } catch (error) {
+      console.error(error);
       return c.json({ status: 'unavailable' }, 503);
     }
   });
