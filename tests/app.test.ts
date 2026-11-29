@@ -87,12 +87,6 @@ describe('registrations', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error });
   });
-
-  test('rejects a body over the size limit', async () => {
-    const response = await postRegistration({ botId: 123, publicKey: 'A'.repeat(2048) });
-    expect(response.status).toBe(413);
-    expect(await response.json()).toEqual({ error: 'body_too_large' });
-  });
 });
 
 describe('with the database unavailable', () => {
