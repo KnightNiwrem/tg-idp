@@ -1,7 +1,7 @@
 import { createClient } from '@libsql/client';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createApp } from '../src/app.ts';
-import { migrateDatabase } from '../src/database.ts';
+import { openDatabase } from '../src/database.ts';
 
 const PUBLIC_KEY = '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo';
 const KID = 'If4x36FUomFia_hU';
@@ -13,8 +13,7 @@ let now: number;
 let app: ReturnType<typeof createApp>;
 
 beforeEach(async () => {
-  const database = createClient({ url: ':memory:' });
-  await migrateDatabase(database);
+  const database = await openDatabase({ url: ':memory:' });
   now = START;
   app = createApp({ database, currentEpochSeconds: () => now });
 });

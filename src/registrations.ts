@@ -5,7 +5,8 @@ import { base64url } from 'jose';
  * Stored registration states. `expired` is never stored: a `pending` registration reads as
  * `expired` once its confirmation window has passed.
  */
-type StoredRegistrationStatus = 'pending' | 'confirmed' | 'cancelled';
+const STORED_STATUSES = ['pending', 'confirmed', 'cancelled'] as const;
+type StoredRegistrationStatus = (typeof STORED_STATUSES)[number];
 type RegistrationStatus = StoredRegistrationStatus | 'expired';
 
 interface Registration {
@@ -19,10 +20,8 @@ interface Registration {
   managementKeyExpiresAt: number | undefined;
 }
 
-const STORED_STATUSES: readonly string[] = ['pending', 'confirmed', 'cancelled'];
-
 function isStoredStatus(value: string): value is StoredRegistrationStatus {
-  return STORED_STATUSES.includes(value);
+  return (STORED_STATUSES as readonly string[]).includes(value);
 }
 
 /** A single-use confirmation code with 128 bits of CSPRNG entropy, encoded as base64url. */
@@ -99,12 +98,11 @@ function readText(row: Row, column: string): string {
   return value;
 }
 
-function readStatus(row: Row, nowEpochSeconds: number): RegistrationStatus {
+function readStoredStatus(row: Row): StoredRegistrationStatus {
   const status = readText(row, 'status');
   if (!isStoredStatus(status)) {
     throw new TypeError(`registrations.status has unknown value ${status}`);
   }
-  if (status === 'pending' && nowEpochSeconds >= readInteger(row, 'expires_at')) return 'expired';
   return status;
 }
 
@@ -114,19 +112,23 @@ export async function findRegistration(
   nowEpochSeconds: number,
 ): Promise<Registration | undefined> {
   const result = await database.execute({
-    sql: 'SELECT * FROM registrations WHERE code = ?',
+    sql: `SELECT code, bot_id, kid, public_key, status, created_at, expires_at,
+                 management_key_expires_at
+          FROM registrations WHERE code = ?`,
     args: [code],
   });
   const row = result.rows[0];
   if (row === undefined) return undefined;
+  const storedStatus = readStoredStatus(row);
+  const expiresAt = readInteger(row, 'expires_at');
   return {
     code: readText(row, 'code'),
     botId: readInteger(row, 'bot_id'),
     kid: readText(row, 'kid'),
     publicKey: readText(row, 'public_key'),
-    status: readStatus(row, nowEpochSeconds),
+    status: storedStatus === 'pending' && nowEpochSeconds >= expiresAt ? 'expired' : storedStatus,
     createdAt: readInteger(row, 'created_at'),
-    expiresAt: readInteger(row, 'expires_at'),
+    expiresAt,
     managementKeyExpiresAt:
       row.management_key_expires_at === null
         ? undefined

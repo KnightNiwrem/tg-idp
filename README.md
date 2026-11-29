@@ -32,7 +32,7 @@ bun install --frozen-lockfile
 - `src/app.ts` — HTTP API (Hono)
 - `src/registrations.ts` — management-key registration storage
 - `src/public-key.ts` — Ed25519 public key validation and `kid` derivation
-- `src/database.ts` — libSQL schema
+- `src/database.ts` — opens the libSQL database and applies its schema
 - `src/auth-bot.ts` — Telegram Auth Bot (grammY)
 - `src/cli.ts` — provisioning CLI
 
