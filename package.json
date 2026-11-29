@@ -4,8 +4,8 @@
   "type": "module",
   "packageManager": "bun@1.4.4",
   "scripts": {
-    "dev": "bun --watch src/app.ts",
-    "start": "bun src/app.ts",
+    "dev": "bun --watch src/server.ts",
+    "start": "bun src/server.ts",
     "cli": "bun src/cli.ts",
     "fmt:check": "biome format .",
     "fmt": "biome format --write .",

@@ -126,10 +126,10 @@ All limits and durations are configurable unless noted as fixed:
 - **Entities:**
   - **Management key** (unique on `botId`): `botId` (positive safe integer; Telegram IDs use at most 52 significant bits, stored as 64-bit integer in SQLite), `kid`, `publicKey`, `createdAt`, `expiresAt`. Expired rows are retained until replaced by a new `/confirm` or deleted via `DELETE /management-key` so callers receive `401 management_key_expired` rather than `401 unknown_key`.
   - **Service key** (unique on `(botId, kid)`): `botId`, `kid`, `publicKey`, `audiences`, `createdAt`.
-  - **Registration** (unique on `code`): `code` (≥128 bits CSPRNG, base64url), `botId`, `kid`, `publicKey`, `status` (`pending` | `confirmed` | `cancelled` | `expired`), `createdAt`, `expiresAt`, `managementKeyExpiresAt?`.
+  - **Registration** (unique on `code`): `code` (128 bits CSPRNG, base64url), `botId`, `kid`, `publicKey`, `status` (`pending` | `confirmed` | `cancelled`), `createdAt`, `expiresAt`, `managementKeyExpiresAt?`. `expired` is never stored: a `pending` registration reads as `expired` once `now >= expiresAt`.
   - **Used management token** (unique on `(botId, jti)`): retained until `exp` + clock skew.
 - **Atomicity:** Multi-step state transitions (confirming a registration, upserting a service key against the cap, atomic replacement, and revocations) must execute atomically in a write transaction that acquires its write lock before its first read (`BEGIN IMMEDIATE`), preventing races on key-cap counts, pending checks, and cancellations. Write transactions must not perform external I/O (libSQL remote write transactions have a 5-second hard completion timeout).
-- **Cleanup:** Expired registrations (past retention) and expired used-token records are purged periodically or opportunistically on writes so the design works cleanly on serverless runtimes without background timers.
+- **Cleanup:** Registrations whose `expiresAt` is more than the retention period in the past and expired used-token records are purged periodically or opportunistically on writes (`POST /v1/registrations` purges registrations) so the design works cleanly on serverless runtimes without background timers.
 
 ### 3. HTTP API
 
@@ -138,12 +138,12 @@ The HTTP API never accepts, logs, or stores Telegram bot tokens. All timestamps 
 #### Management Key Registrations (Unauthenticated)
 
 - **`POST /v1/registrations`**
-  - Body: `{ "botId": 123, "publicKey": "<base64url>" }`.
+  - Body: `{ "botId": 123, "publicKey": "<base64url>" }` (`400 malformed_body` if not a JSON object).
   - Validates `botId` as a positive safe integer (`400 invalid_bot_id`) and `publicKey` as a valid non-small-order 32-byte Ed25519 key (`400 invalid_public_key`).
   - Creates a pending management-key registration and returns `201 { "code", "kid", "status": "pending", "expiresAt" }`.
   - Deliberately has **no per-`botId` pending cap**: capping an unauthenticated endpoint would let anyone block a bot from registering. Pending rows are small, short-lived, and purged after retention.
 - **`GET /v1/registrations/:code`**
-  - Returns `200 { "status", "botId", "kid", "expiresAt", "managementKeyExpiresAt"? }` (reporting `expired` when `status` is `pending` and `now >= expiresAt`), or `404` for an unknown code.
+  - Returns `200 { "status", "botId", "kid", "expiresAt", "managementKeyExpiresAt"? }` (reporting `expired` when `status` is `pending` and `now >= expiresAt`), or `404 registration_not_found` for an unknown code.
 
 #### Key Management (Management Key Auth)
 
