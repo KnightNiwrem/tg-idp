@@ -4,8 +4,10 @@ A key registry that lets Telegram bots prove their identity through bot-to-bot m
 Ed25519 public keys, so downstream services can authenticate bots with short-lived signed JWTs
 instead of bot tokens.
 
-The project is at the skeleton stage: [OUTLINE.md](OUTLINE.md) describes the initial design, and no
-features work yet (HTTP routes respond `501`).
+The project is in early development: [OUTLINE.md](OUTLINE.md) describes the initial design. The HTTP
+API currently creates and reports management-key registrations (`POST /v1/registrations`,
+`GET /v1/registrations/:code`) and serves `/health`; Telegram confirmation, key management, JWKS,
+and the CLI are not implemented yet (unimplemented routes respond `501`).
 
 ## Runtime support
 
@@ -25,13 +27,18 @@ bun install --frozen-lockfile
 
 ## Project layout
 
-- `src/app.ts` — HTTP API (Hono); its default export is the fetch handler
+- `src/server.ts` — server entry point for Bun and `deno serve`; its default export is the fetch
+  handler (a Cloudflare Workers entry using `@libsql/client/web` and bindings is not written yet)
+- `src/app.ts` — HTTP API (Hono)
+- `src/registrations.ts` — management-key registration storage
+- `src/public-key.ts` — Ed25519 public key validation and `kid` derivation
+- `src/database.ts` — libSQL schema
 - `src/auth-bot.ts` — Telegram Auth Bot (grammY)
 - `src/cli.ts` — provisioning CLI
 
 ## Commands
 
-- `bun run start` — run the IdP server (`src/app.ts`)
+- `bun run start` — run the IdP server (`src/server.ts`)
 - `bun run dev` — run the IdP server with file watching
 - `bun run cli` — run the provisioning CLI (`src/cli.ts`)
 - `bun run test` — run tests
@@ -39,6 +46,10 @@ bun install --frozen-lockfile
 - `bun run fmt` — format files with Biome
 - `bun run fmt:check` — check formatting
 - `bun run check` — type-check source files and tests
+
+The server stores data in the libSQL database at `TG_IDP_DATABASE_URL` (default `file:tg-idp.db`),
+authenticating to remote databases with `TG_IDP_DATABASE_AUTH_TOKEN`, and creates missing tables on
+startup.
 
 TypeScript is limited to erasable syntax (`erasableSyntaxOnly`) so Node.js can run sources with
 type stripping; for example, use explicit fields instead of constructor parameter properties.

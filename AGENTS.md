@@ -20,6 +20,8 @@
   branching that detects the current runtime and selects the right API for each supported one.
   Keep that branching in a thin adapter rather than spread through the code.
 - Write tests with Vitest, not `bun:test`, so the test suite is not tied to one runtime.
+- Test code we own. Do not test library behavior or plain library configuration; assume
+  dependencies work as documented.
 - [OUTLINE.md](OUTLINE.md) is the initial design outline (not a finalised specification). Use it to
   direct implementation, and update or rework it in the same change when implementation reveals
   gaps, contradictions, or better designs.

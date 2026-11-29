@@ -4,8 +4,8 @@
   "type": "module",
   "packageManager": "bun@1.4.4",
   "scripts": {
-    "dev": "bun --watch src/app.ts",
-    "start": "bun src/app.ts",
+    "dev": "bun --watch src/server.ts",
+    "start": "bun src/server.ts",
     "cli": "bun src/cli.ts",
     "fmt:check": "biome format .",
     "fmt": "biome format --write .",
@@ -18,7 +18,8 @@
     "@libsql/client": "0.18.0",
     "grammy": "1.48.0",
     "hono": "4.13.23",
-    "jose": "6.2.18"
+    "jose": "6.2.18",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
