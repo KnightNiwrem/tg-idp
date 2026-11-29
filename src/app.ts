@@ -75,6 +75,9 @@ export function createApp(options: AppOptions): Hono {
     return c.json({ error: 'internal_error' }, 500);
   });
 
+  // Covers unknown paths and unsupported methods on known paths alike.
+  app.notFound((c) => c.json({ error: 'not_found' }, 404));
+
   const limitRequestBody = bodyLimit({
     maxSize: MAX_REQUEST_BODY_BYTES,
     onError: (c) => c.json({ error: 'body_too_large' }, 413),

@@ -89,6 +89,12 @@ describe('registrations', () => {
   });
 });
 
+test('unknown routes return a JSON error', async () => {
+  const response = await app.request('/v1/registrations', { method: 'DELETE' });
+  expect(response.status).toBe(404);
+  expect(await response.json()).toEqual({ error: 'not_found' });
+});
+
 describe('with the database unavailable', () => {
   const unavailableApp = () => {
     const database = createClient({ url: ':memory:' });

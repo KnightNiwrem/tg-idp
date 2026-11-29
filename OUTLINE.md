@@ -133,7 +133,7 @@ All limits and durations are configurable unless noted as fixed:
 
 ### 3. HTTP API
 
-The HTTP API never accepts, logs, or stores Telegram bot tokens. All timestamps on the wire are integer Unix epoch seconds. All responses except JWKS set `Cache-Control: no-store`. Errors return JSON in the form `{ "error": "<code>" }`, including unexpected failures (`500 internal_error`). Endpoints that read a JSON body reject bodies over 1 KiB with `413 body_too_large`.
+The HTTP API never accepts, logs, or stores Telegram bot tokens. All timestamps on the wire are integer Unix epoch seconds. All responses except JWKS set `Cache-Control: no-store`. Errors return JSON in the form `{ "error": "<code>" }`, including unknown routes (`404 not_found`) and unexpected failures (`500 internal_error`). Endpoints that read a JSON body reject bodies over 1 KiB with `413 body_too_large`.
 
 #### Management Key Registrations (Unauthenticated)
 
