@@ -49,7 +49,8 @@ bun install --frozen-lockfile
 
 The server stores data in the libSQL database at `TG_IDP_DATABASE_URL` (default `file:tg-idp.db`),
 authenticating to remote databases with `TG_IDP_DATABASE_AUTH_TOKEN`, and creates missing tables on
-startup.
+startup. Local `file:` databases use WAL mode and a 5-second busy timeout, so several processes (for
+example, during a blue-green deployment) can share one database file.
 
 TypeScript is limited to erasable syntax (`erasableSyntaxOnly`) so Node.js can run sources with
 type stripping; for example, use explicit fields instead of constructor parameter properties.
