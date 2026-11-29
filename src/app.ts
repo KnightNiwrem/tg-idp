@@ -1,5 +1,6 @@
 import type { Client } from '@libsql/client';
 import { type Context, Hono } from 'hono';
+import { z } from 'zod';
 import { decodePublicKey, deriveKid } from './public-key.ts';
 import { createRegistration, findRegistration } from './registrations.ts';
 
@@ -15,18 +16,37 @@ export interface AppOptions {
   currentEpochSeconds?: () => number;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Reads a JSON object body, returning `undefined` when the body is not a JSON object. */
-async function readJsonObject(c: Context): Promise<Record<string, unknown> | undefined> {
+/** Reads the request body as JSON, returning `undefined` when it is not valid JSON. */
+async function readJsonBody(c: Context): Promise<unknown> {
   try {
-    const body: unknown = await c.req.json();
-    return isRecord(body) ? body : undefined;
+    return await c.req.json();
   } catch {
     return undefined;
   }
+}
+
+const registrationRequestSchema = z.object({
+  botId: z.int().positive(),
+  publicKey: z.string().transform((encoded, context) => {
+    const bytes = decodePublicKey(encoded);
+    if (bytes === undefined) {
+      context.issues.push({
+        code: 'custom',
+        message: 'Invalid Ed25519 public key',
+        input: encoded,
+      });
+      return z.NEVER;
+    }
+    return { encoded, bytes };
+  }),
+});
+
+/** Maps the first validation issue to the API error code for the offending field. */
+function registrationRequestError(issues: readonly z.core.$ZodIssue[]): string {
+  const field = issues[0]?.path[0];
+  if (field === 'botId') return 'invalid_bot_id';
+  if (field === 'publicKey') return 'invalid_public_key';
+  return 'malformed_body';
 }
 
 /**
@@ -47,20 +67,15 @@ export function createApp(options: AppOptions): Hono {
   });
 
   app.post('/v1/registrations', async (c) => {
-    const body = await readJsonObject(c);
-    if (body === undefined) return c.json({ error: 'malformed_body' }, 400);
-    const { botId, publicKey } = body;
-    if (typeof botId !== 'number' || !Number.isSafeInteger(botId) || botId <= 0) {
-      return c.json({ error: 'invalid_bot_id' }, 400);
+    const parsed = registrationRequestSchema.safeParse(await readJsonBody(c));
+    if (!parsed.success) {
+      return c.json({ error: registrationRequestError(parsed.error.issues) }, 400);
     }
-    const publicKeyBytes = typeof publicKey === 'string' ? decodePublicKey(publicKey) : undefined;
-    if (typeof publicKey !== 'string' || publicKeyBytes === undefined) {
-      return c.json({ error: 'invalid_public_key' }, 400);
-    }
+    const { botId, publicKey } = parsed.data;
 
     const registration = await createRegistration(
       database,
-      { botId, publicKey, kid: await deriveKid(publicKeyBytes) },
+      { botId, publicKey: publicKey.encoded, kid: await deriveKid(publicKey.bytes) },
       {
         nowEpochSeconds: currentEpochSeconds(),
         pendingTtlSeconds: pendingRegistrationTtlSeconds,

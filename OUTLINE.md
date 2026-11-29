@@ -263,5 +263,6 @@ A standalone module downstream services can import or copy, with `jose` as its o
 - **Testing:** Vitest (rather than `bun:test`) so the test suite can validate cross-runtime compatibility (using `@cloudflare/vitest-plugin` for Workers).
 - **HTTP routing:** [Hono](https://hono.dev), whose app is a web-standard fetch handler that runs unchanged on every target runtime (served directly by Workers and through the runtime adapter elsewhere).
 - **JWT/JWK:** [`jose`](https://github.com/panva/jose) across the IdP, CLI, and reference verifier.
+- **Request validation:** [Zod](https://zod.dev) schemas for HTTP request bodies, mapping the first failing field to the endpoint's error code.
 - **Bot framework & rate limiting:** grammY with the `ratelimiter` plugin (Redis or an HTTP-compatible store adapter in production/serverless; in-memory for local dev and tests).
 - **Storage:** SQLite via libSQL (`@libsql/client` for local files and remote Turso on Node/Deno/Bun; `@libsql/client/web` for Cloudflare Workers and edge runtimes), configured via environment variables.
