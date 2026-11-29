@@ -8,8 +8,9 @@ import { migrateDatabase } from './database.ts';
  * `TG_IDP_DATABASE_AUTH_TOKEN`.
  */
 const database = createClient({
-  url: process.env.TG_IDP_DATABASE_URL ?? 'file:tg-idp.db',
-  authToken: process.env.TG_IDP_DATABASE_AUTH_TOKEN,
+  // Empty values count as unset.
+  url: process.env.TG_IDP_DATABASE_URL || 'file:tg-idp.db',
+  authToken: process.env.TG_IDP_DATABASE_AUTH_TOKEN || undefined,
 });
 await migrateDatabase(database);
 

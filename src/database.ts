@@ -2,7 +2,7 @@ import type { Client } from '@libsql/client';
 
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS registrations (
-    code TEXT PRIMARY KEY,
+    code TEXT PRIMARY KEY NOT NULL,
     bot_id INTEGER NOT NULL,
     kid TEXT NOT NULL,
     public_key TEXT NOT NULL,

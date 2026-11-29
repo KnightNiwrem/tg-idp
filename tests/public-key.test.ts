@@ -1,7 +1,9 @@
+import { base64url } from 'jose';
 import { describe, expect, test } from 'vitest';
 import { decodePublicKey, deriveKid } from '../src/public-key.ts';
 
-const toBase64url = (hex: string) => Buffer.from(hex, 'hex').toString('base64url');
+const toBase64url = (hex: string) =>
+  base64url.encode(Uint8Array.from(hex.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16)));
 
 /** RFC 8032 section 7.1, test 1. */
 const RFC_8032_PUBLIC_KEY = '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo';
