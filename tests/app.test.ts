@@ -5,6 +5,8 @@ import { migrateDatabase } from '../src/database.ts';
 
 const PUBLIC_KEY = '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo';
 const KID = 'If4x36FUomFia_hU';
+/** Well-formed encoding of y = 2, which is not on the curve. */
+const OFF_CURVE_PUBLIC_KEY = 'AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const START = 1_732_752_000;
 
 let now: number;
@@ -67,7 +69,9 @@ describe('registrations', () => {
     const code = await createRegistrationCode(123);
     now = START + 300 + 24 * 60 * 60;
     await createRegistrationCode(456);
-    expect((await app.request(`/v1/registrations/${code}`)).status).toBe(404);
+    const response = await app.request(`/v1/registrations/${code}`);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'registration_not_found' });
   });
 
   test.each([
@@ -75,7 +79,7 @@ describe('registrations', () => {
     ['a non-positive botId', JSON.stringify({ botId: 0, publicKey: PUBLIC_KEY }), 'invalid_bot_id'],
     [
       'an invalid publicKey',
-      JSON.stringify({ botId: 123, publicKey: 'AAAA' }),
+      JSON.stringify({ botId: 123, publicKey: OFF_CURVE_PUBLIC_KEY }),
       'invalid_public_key',
     ],
   ])('rejects %s', async (_, body, error) => {
@@ -83,11 +87,29 @@ describe('registrations', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error });
   });
+
+  test('rejects a body over the size limit', async () => {
+    const response = await postRegistration({ botId: 123, publicKey: 'A'.repeat(2048) });
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: 'body_too_large' });
+  });
 });
 
-test('health reports 503 when the database is unavailable', async () => {
-  const database = createClient({ url: ':memory:' });
-  database.close();
-  const response = await createApp({ database }).request('/health');
-  expect(response.status).toBe(503);
+describe('with the database unavailable', () => {
+  const unavailableApp = () => {
+    const database = createClient({ url: ':memory:' });
+    database.close();
+    return createApp({ database });
+  };
+
+  test('health reports 503', async () => {
+    expect((await unavailableApp().request('/health')).status).toBe(503);
+  });
+
+  test('requests fail with a JSON error that is not cached', async () => {
+    const response = await unavailableApp().request('/v1/registrations/any-code');
+    expect(response.status).toBe(500);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.json()).toEqual({ error: 'internal_error' });
+  });
 });

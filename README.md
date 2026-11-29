@@ -27,7 +27,8 @@ bun install --frozen-lockfile
 
 ## Project layout
 
-- `src/server.ts` — server entry point; its default export is the fetch handler
+- `src/server.ts` — server entry point for Bun and `deno serve`; its default export is the fetch
+  handler (a Cloudflare Workers entry using `@libsql/client/web` and bindings is not written yet)
 - `src/app.ts` — HTTP API (Hono)
 - `src/registrations.ts` — management-key registration storage
 - `src/public-key.ts` — Ed25519 public key validation and `kid` derivation

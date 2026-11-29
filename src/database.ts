@@ -11,6 +11,8 @@ const SCHEMA_STATEMENTS = [
     expires_at INTEGER NOT NULL,
     management_key_expires_at INTEGER
   )`,
+  // Supports the retention purge that runs on every registration write.
+  'CREATE INDEX IF NOT EXISTS registrations_expires_at ON registrations (expires_at)',
 ];
 
 /** Creates any missing tables. Safe to run on every startup. */

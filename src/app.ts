@@ -1,10 +1,14 @@
 import type { Client } from '@libsql/client';
 import { type Context, Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { decodePublicKey, deriveKid } from './public-key.ts';
 import { createRegistration, findRegistration } from './registrations.ts';
 
 const notImplemented = (c: Context) => c.json({ error: 'not_implemented' }, 501);
+
+/** Upper bound for JSON request bodies; a registration body is under 100 bytes. */
+const MAX_REQUEST_BODY_BYTES = 1024;
 
 export interface AppOptions {
   database: Client;
@@ -66,7 +70,17 @@ export function createApp(options: AppOptions): Hono {
     await next();
   });
 
-  app.post('/v1/registrations', async (c) => {
+  app.onError((error, c) => {
+    console.error(error);
+    return c.json({ error: 'internal_error' }, 500);
+  });
+
+  const limitRequestBody = bodyLimit({
+    maxSize: MAX_REQUEST_BODY_BYTES,
+    onError: (c) => c.json({ error: 'body_too_large' }, 413),
+  });
+
+  app.post('/v1/registrations', limitRequestBody, async (c) => {
     const parsed = registrationRequestSchema.safeParse(await readJsonBody(c));
     if (!parsed.success) {
       return c.json({ error: registrationRequestError(parsed.error.issues) }, 400);
