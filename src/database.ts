@@ -15,7 +15,11 @@ const SCHEMA_STATEMENTS = [
   'CREATE INDEX IF NOT EXISTS registrations_expires_at ON registrations (expires_at)',
 ];
 
-/** Creates any missing tables. Safe to run on every startup. */
+/**
+ * Creates any missing tables and indexes in one transaction. Safe to run on every startup.
+ * `Client.migrate` disables foreign-key enforcement for the transaction, as SQLite table rebuilds
+ * require.
+ */
 export async function migrateDatabase(database: Client): Promise<void> {
-  await database.batch(SCHEMA_STATEMENTS, 'write');
+  await database.migrate(SCHEMA_STATEMENTS);
 }
