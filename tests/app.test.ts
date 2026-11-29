@@ -102,7 +102,9 @@ describe('with the database unavailable', () => {
   };
 
   test('health reports 503', async () => {
-    expect((await unavailableApp().request('/health')).status).toBe(503);
+    const response = await unavailableApp().request('/health');
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ status: 'unavailable' });
   });
 
   test('requests fail with a JSON error that is not cached', async () => {
